@@ -88,8 +88,6 @@ brew "jj"
 brew "jq"
 # Simple terminal UI for git commands
 brew "lazygit"
-# Syntax-aware git merge driver
-brew "mergiraf"
 # Tool for working with usage-spec CLIs
 brew "usage"
 # Polyglot runtime manager (asdf rust clone)
