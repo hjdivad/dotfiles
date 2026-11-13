@@ -11,3 +11,7 @@
 # /etc/paths.d
 export ZSH_PATHRC="$HOME/.zsh/path.zsh"
 source $ZSH_PATHRC
+
+# Top-level agent projects (vadnu.md, plans, notes) shared by agents and me;
+# not tied to a repo. Exported here so agents and cron see it too.
+export AGENTS_PROJECTS_ROOT="$HOME/src/vadnu/agent-projects"
