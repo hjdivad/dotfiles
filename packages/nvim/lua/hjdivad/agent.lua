@@ -54,7 +54,8 @@ local function ensure_vadnu_file(path)
     return
   end
 
-  vim.fn.writefile({ "## Tasks" }, path)
+  -- Create it empty; agents own vadnu.md's structure.
+  vim.fn.writefile({}, path)
 end
 
 local function do_start_agent(agent_cmd)

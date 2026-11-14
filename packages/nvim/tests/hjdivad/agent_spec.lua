@@ -85,12 +85,12 @@ describe("agent", function()
   end)
 
   describe("_ensure_vadnu_file", function()
-    it("creates vadnu.md with a tasks section when missing", function()
+    it("creates an empty vadnu.md when missing", function()
       local path = vim.fn.tempname() .. "/vadnu.md"
 
       agent._ensure_vadnu_file(path)
 
-      assert.same({ "## Tasks" }, vim.fn.readfile(path))
+      assert.same({}, vim.fn.readfile(path))
     end)
 
     it("leaves existing vadnu.md content alone", function()
@@ -180,7 +180,7 @@ describe("agent", function()
         "terminal",
         "wincmd l",
       }, commands)
-      assert.same({ "## Tasks" }, vim.fn.readfile(vim.env.AGENTS_VADNU))
+      assert.same({}, vim.fn.readfile(vim.env.AGENTS_VADNU))
       assert.equals(0, vim.fn.filereadable(vim.env.AGENTS_PROMPT))
 
       assert.is_function(deferred)
@@ -317,7 +317,7 @@ describe("agent", function()
       agent.StartExternalAgentWorkspace()
 
       assert.same(project_workspace(project), ops)
-      assert.same({ "## Tasks" }, vim.fn.readfile(project .. "/vadnu.md"))
+      assert.same({}, vim.fn.readfile(project .. "/vadnu.md"))
       assert.equals(1002, focused_win)
     end)
 
@@ -346,7 +346,7 @@ describe("agent", function()
       assert(ok, err)
 
       assert.same(project_workspace(root .. "/.agents/p/task"), ops)
-      assert.same({ "## Tasks" }, vim.fn.readfile(root .. "/.agents/p/task/vadnu.md"))
+      assert.same({}, vim.fn.readfile(root .. "/.agents/p/task/vadnu.md"))
     end)
 
     it("skips the project tab and focuses tab 1 without a project", function()
