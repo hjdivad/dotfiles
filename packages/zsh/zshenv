@@ -15,3 +15,8 @@ source $ZSH_PATHRC
 # Top-level agent projects (vadnu.md, plans, notes) shared by agents and me;
 # not tied to a repo. Exported here so agents and cron see it too.
 export AGENTS_PROJECTS_ROOT="$HOME/src/vadnu/agent-projects"
+
+# Host- or org-specific environment (e.g. linked from local-packages). Sourced
+# from zshenv so agents, cron, and IDE env probes see it, not just
+# interactive shells.
+[[ -f "$HOME/.zshenv.local" ]] && source "$HOME/.zshenv.local"
