@@ -137,7 +137,7 @@ end
 --- Tab 3: a 2x2 grid of terminals.
 ---
 --- Focus ends on tab 2's vadnu.md, or tab 1's main window without tab 2.
-function M.StartExternalAgentWorkspace()
+local function start_external_agent_workspace()
   local cwd = vim.fn.getcwd()
   local project = env_path("AGENTS_PROJECT", env_path("P", nil))
   if project ~= nil then
@@ -163,6 +163,31 @@ function M.StartExternalAgentWorkspace()
   vim.api.nvim_set_current_win(focus_win)
 end
 
+local function did_enter()
+  return vim.v.vim_did_enter == 1
+end
+
+--- When run as a startup command (nvim +StartExternalAgentWorkspace), wait
+--- for VimEnter.
+---
+--- Building the workspace calls vim.wait, which runs scheduled callbacks. One
+--- of them is LazyVim's lspconfig setup. If it calls vim.lsp.enable before
+--- VimEnter, Neovim does not replay FileType for buffers that are already
+--- open, so no LSP attaches to the startup file.
+function M.StartExternalAgentWorkspace()
+  if M._did_enter() then
+    start_external_agent_workspace()
+    return
+  end
+
+  vim.api.nvim_create_autocmd("VimEnter", {
+    once = true,
+    -- let buffers opened by the workspace fire their own autocmds (e.g. FileType)
+    nested = true,
+    callback = start_external_agent_workspace,
+  })
+end
+
 function M.StartAgent(agent)
   local agent_name = agent or default_agent
   local agent_cmd = agents[agent_name]
@@ -175,6 +200,7 @@ function M.StartAgent(agent)
   do_start_agent(agent_cmd)
 end
 
+M._did_enter = did_enter
 M._agent_paths = agent_paths
 M._ensure_vadnu_file = ensure_vadnu_file
 M._session_name = session_name

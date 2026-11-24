@@ -198,6 +198,7 @@ describe("agent", function()
     local original_neotree_renderer
     local get_current_win_stub
     local set_current_win_stub
+    local did_enter_stub
 
     local ops
     local tree_state
@@ -263,6 +264,9 @@ describe("agent", function()
       getcwd_stub = stub(vim.fn, "getcwd", function()
         return "/Users/me/github/repo"
       end)
+      did_enter_stub = stub(agent, "_did_enter", function()
+        return true
+      end)
 
       local tab = 1
       vim.cmd = function(cmd)
@@ -288,6 +292,7 @@ describe("agent", function()
       package.loaded["neo-tree.ui.renderer"] = original_neotree_renderer
       get_current_win_stub:revert()
       set_current_win_stub:revert()
+      did_enter_stub:revert()
     end)
 
     local function tree(dir)
@@ -374,6 +379,28 @@ describe("agent", function()
         vim.log.levels.WARN
       )
       assert.equals(1001, focused_win)
+    end)
+
+    it("waits for VimEnter when run as a startup command", function()
+      did_enter_stub:revert()
+      did_enter_stub = stub(agent, "_did_enter", function()
+        return false
+      end)
+      local autocmd_stub = stub(vim.api, "nvim_create_autocmd")
+
+      agent.StartExternalAgentWorkspace()
+
+      autocmd_stub:revert()
+      assert.same({}, ops)
+      assert.stub(autocmd_stub).was_called(1)
+      local event, autocmd_opts = unpack(autocmd_stub.calls[1].refs)
+      assert.equals("VimEnter", event)
+      assert.is_true(autocmd_opts.once)
+      assert.is_true(autocmd_opts.nested)
+
+      autocmd_opts.callback()
+
+      assert.same(concat({ tree("/Users/me/github/repo") }, terminal_grid, { { focus = 1001 } }), ops)
     end)
   end)
 end)
