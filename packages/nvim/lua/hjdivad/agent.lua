@@ -161,6 +161,10 @@ local function start_external_agent_workspace()
   open_terminal_grid()
 
   vim.api.nvim_set_current_win(focus_win)
+  -- The terminals' TermOpen autocmd runs :startinsert, which only takes effect
+  -- once this command returns. Cancel it so the focused buffer stays in normal
+  -- mode.
+  vim.cmd("stopinsert")
 end
 
 local function did_enter()

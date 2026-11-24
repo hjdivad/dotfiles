@@ -311,7 +311,7 @@ describe("agent", function()
           tree(project),
         },
         terminal_grid,
-        { { focus = 1002 } }
+        { { focus = 1002 }, "stopinsert" }
       )
     end
 
@@ -357,7 +357,10 @@ describe("agent", function()
     it("skips the project tab and focuses tab 1 without a project", function()
       agent.StartExternalAgentWorkspace()
 
-      assert.same(concat({ tree("/Users/me/github/repo") }, terminal_grid, { { focus = 1001 } }), ops)
+      assert.same(
+        concat({ tree("/Users/me/github/repo") }, terminal_grid, { { focus = 1001 }, "stopinsert" }),
+        ops
+      )
       assert.equals(1001, focused_win)
     end)
 
@@ -400,7 +403,10 @@ describe("agent", function()
 
       autocmd_opts.callback()
 
-      assert.same(concat({ tree("/Users/me/github/repo") }, terminal_grid, { { focus = 1001 } }), ops)
+      assert.same(
+        concat({ tree("/Users/me/github/repo") }, terminal_grid, { { focus = 1001 }, "stopinsert" }),
+        ops
+      )
     end)
   end)
 end)
