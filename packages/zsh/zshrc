@@ -455,4 +455,9 @@ fpath=( "$HOME/.zsh/completions" $fpath )
 autoload -Uz compinit
 compinit
 
+# Inline local-packages zsh config at build time (cache-shell-startup runs
+# from the dotfiles root). Inlined rather than sourced so that tools that grep
+# ~/.zshrc itself for their setup see it and leave the symlink alone.
+# CMD: cat local-packages/zsh/zshrc 2>/dev/null || true
+
 [[ -f "$HOME/.zshrc.local" ]] && source "$HOME/.zshrc.local"
