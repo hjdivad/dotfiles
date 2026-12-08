@@ -21,7 +21,7 @@ set -euo pipefail
 # Change this to your username/prefix for forked usage
 BRANCH_PREFIX="hjdivad"
 
-USAGE="Usage: git stack-prune [--check [--ignore-worktree <path>]] [-n|--dry-run] [<name>]"
+USAGE="Usage: git stack-prune [--check [--ignore-worktree <path>]] [-n|--dry-run] [--no-fetch] [<name>]"
 
 usage() {
   echo "$USAGE"
@@ -36,6 +36,8 @@ usage() {
   echo "                            in the worktree at <path> as unsafe (for callers"
   echo "                            that are about to remove that worktree)"
   echo "  -n, --dry-run             Verify and print what would be deleted; change nothing"
+  echo "  --no-fetch                Skip 'git fetch --prune origin' after deleting (for"
+  echo "                            callers that prune several stacks and fetch once)"
   echo "  -h, --help                Show this help message"
   echo ""
   echo "Exit codes: 0 safe or done, 1 unsafe, 2 usage error or gh/git failure"
@@ -50,6 +52,7 @@ usage_error() {
 # === Parse arguments ===
 CHECK=false
 DRY_RUN=false
+NO_FETCH=false
 IGNORE_WORKTREE=""
 name=""
 while [[ $# -gt 0 ]]; do
@@ -65,6 +68,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     -n|--dry-run)
       DRY_RUN=true
+      shift
+      ;;
+    --no-fetch)
+      NO_FETCH=true
       shift
       ;;
     -h|--help)
@@ -310,7 +317,9 @@ if [[ "$DRY_RUN" == true ]]; then
   for i in "${!branches[@]}"; do
     echo "  git update-ref -d refs/heads/${branches[$i]} ${tips[$i]}"
   done
-  echo "  git fetch --prune origin"
+  if [[ "$NO_FETCH" != true ]]; then
+    echo "  git fetch --prune origin"
+  fi
   exit 0
 fi
 
@@ -332,6 +341,10 @@ done
 if [[ "$DELETE_FAILED" == true ]]; then
   echo "Error: some branches were not deleted; skipping 'git fetch --prune origin'" >&2
   exit 2
+fi
+
+if [[ "$NO_FETCH" == true ]]; then
+  exit 0
 fi
 
 if ! git fetch --prune origin; then
