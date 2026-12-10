@@ -69,6 +69,72 @@ if which fd > /dev/null 2>&1; then
   alias gd='__go_to_dir'
   alias pd='__pick_dir'
   alias pf='__pick_file'
+
+  # Pick one or more files (Tab to multi-select), shown relative to cwd.
+  # Optional $1 seeds the query; a single match is picked automatically.
+  function __pick_files {
+    fd --type file | fzf --multi --select-1 --query "${1:-}"
+  }
+
+  # Copy text from stdin to the system clipboard. Resolved at call time
+  # because the WSL pbcopy alias is defined later in this file.
+  function __copy_text {
+    if (( $+commands[pbcopy] )); then
+      pbcopy
+    elif (( $+commands[clip.exe] )); then
+      clip.exe
+    elif (( $+commands[wl-copy] )); then
+      wl-copy
+    elif (( $+commands[xclip] )); then
+      xclip -selection clipboard
+    else
+      print -u2 -- "no clipboard command found"
+      return 1
+    fi
+  }
+
+  # "copy file path": copy absolute path(s) of picked files, keeping symlinks
+  function __copy_file_path {
+    local picked
+    picked=$(__pick_files "$1") || return
+    [[ -n "$picked" ]] || return 1
+
+    local -a paths=("${(@f)picked}")
+    paths=("${paths[@]:a}")
+    print -rn -- "${(F)paths}" | __copy_text || return
+    print -r -- "copied path(s):" "${paths[@]}"
+  }
+  alias cfp='__copy_file_path'
+
+  if [[ "$OSTYPE" == darwin* ]]; then
+    # Put file URLs on the pasteboard, like Finder's Cmd-C, so apps such as
+    # Slack paste the files themselves (images, videos, &c.).
+    function __copy_files_to_clipboard {
+      osascript -l JavaScript - "$@" > /dev/null <<'EOF'
+ObjC.import('AppKit');
+function run(argv) {
+  const pb = $.NSPasteboard.generalPasteboard;
+  pb.clearContents;
+  if (!pb.writeObjects($(argv.map(p => $.NSURL.fileURLWithPath(p))))) {
+    throw new Error('failed to write files to pasteboard');
+  }
+}
+EOF
+    }
+
+    # "copy file": copy picked files themselves to the clipboard
+    function __copy_file {
+      local picked
+      picked=$(__pick_files "$1") || return
+      [[ -n "$picked" ]] || return 1
+
+      local -a files=("${(@f)picked}")
+      __copy_files_to_clipboard "${files[@]:a}" || return
+      print -r -- "copied file(s):" "${files[@]}"
+    }
+    alias cf='__copy_file'
+  fi
+  # TODO: add cf (copy files to clipboard) support for Linux/WSL
 fi
 
 function __pick_branch {
