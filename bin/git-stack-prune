@@ -13,6 +13,11 @@ set -euo pipefail
 # commits of its own, e.g. a task abandoned before any work was committed). If
 # any branch is unsafe, nothing is deleted.
 #
+# --force is for abandoned stacks, e.g. PRs closed unmerged. A branch that is
+# not provably merged is still safe when origin's branch is at the local tip
+# (so the work can be recovered) and no open PR uses it. Checked-out branches
+# and gh/git errors stay unsafe.
+#
 # Remote branches are never deleted or pushed: GitHub deletes merged PR head
 # branches itself, and `git fetch --prune origin` drops the stale
 # remote-tracking refs.
@@ -21,7 +26,7 @@ set -euo pipefail
 # Change this to your username/prefix for forked usage
 BRANCH_PREFIX="hjdivad"
 
-USAGE="Usage: git stack-prune [--check [--ignore-worktree <path>]] [-n|--dry-run] [--no-fetch] [<name>]"
+USAGE="Usage: git stack-prune [--check [--ignore-worktree <path>]] [-n|--dry-run] [--force] [--no-fetch] [<name>]"
 
 usage() {
   echo "$USAGE"
@@ -36,6 +41,9 @@ usage() {
   echo "                            in the worktree at <path> as unsafe (for callers"
   echo "                            that are about to remove that worktree)"
   echo "  -n, --dry-run             Verify and print what would be deleted; change nothing"
+  echo "  --force                   Also delete branches that are not merged, when origin's"
+  echo "                            branch is at the local tip and no open PR uses it"
+  echo "                            (for abandoned stacks whose PRs were closed)"
   echo "  --no-fetch                Skip 'git fetch --prune origin' after deleting (for"
   echo "                            callers that prune several stacks and fetch once)"
   echo "  -h, --help                Show this help message"
@@ -52,6 +60,7 @@ usage_error() {
 # === Parse arguments ===
 CHECK=false
 DRY_RUN=false
+FORCE=false
 NO_FETCH=false
 IGNORE_WORKTREE=""
 name=""
@@ -68,6 +77,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     -n|--dry-run)
       DRY_RUN=true
+      shift
+      ;;
+    --force)
+      FORCE=true
       shift
       ;;
     --no-fetch)
@@ -277,6 +290,42 @@ for i in "${!branches[@]}"; do
     reasons[i]="no merged PR, and tip matches no merged head in this stack"
   fi
 done
+
+# --force: an unmerged branch is safe when origin's branch is at the local tip
+# and no open PR uses it. gh errors stay unsafe.
+if [[ "$FORCE" == true ]]; then
+  for i in "${!branches[@]}"; do
+    [[ "${verdicts[$i]}" == "UNSAFE" && "${reasons[$i]}" != "gh error:"* ]] || continue
+    branch="${branches[$i]}"
+    if ! remote_refs=$(git ls-remote --heads origin "refs/heads/${branch}" 2>&1); then
+      GH_FAILED=true
+      reasons[i]="git error: ls-remote: ${remote_refs//$'\n'/ }"
+      continue
+    fi
+    remote_sha=$(awk -v ref="refs/heads/${branch}" '$2 == ref { print $1 }' <<<"$remote_refs")
+    if [[ -z "$remote_sha" ]]; then
+      reasons[i]="${reasons[$i]}; --force: not on origin"
+      continue
+    fi
+    if [[ "$remote_sha" != "${tips[$i]}" ]]; then
+      reasons[i]="${reasons[$i]}; --force: origin is at ${remote_sha:0:12}, not the local tip"
+      continue
+    fi
+    if ! open_json=$(gh pr list --head "$branch" --state open --json number 2>&1) ||
+      ! jq -e 'type == "array"' >/dev/null 2>&1 <<<"$open_json"; then
+      GH_FAILED=true
+      reasons[i]="gh error: ${open_json//$'\n'/ }"
+      continue
+    fi
+    open_prs=$(jq -r 'map("#\(.number)") | join(", ")' <<<"$open_json")
+    if [[ -n "$open_prs" ]]; then
+      reasons[i]="${reasons[$i]}; --force: open PR ${open_prs}"
+      continue
+    fi
+    verdicts[i]="SAFE"
+    reasons[i]="--force: origin is at the local tip, no open PR (${reasons[$i]})"
+  done
+fi
 
 # A branch checked out in any worktree is never deleted.
 for i in "${!branches[@]}"; do
